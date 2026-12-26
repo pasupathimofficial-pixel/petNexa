@@ -47,9 +47,10 @@ export const PRODUCTS: Product[] = [
 ]
 
 export const EMOTIONS = [
-  { key: 'happy', label: 'Happy', bar: 'bg-leaf-500', tip: 'Your pet is relaxed and enjoying the moment. Keep up the routine.' },
-  { key: 'playful', label: 'Playful', bar: 'bg-brand-500', tip: 'Lots of energy. A game of fetch or a puzzle feeder will help.' },
-  { key: 'calm', label: 'Calm', bar: 'bg-sky-500', tip: 'Calm and settled. A good time for grooming or cuddles.' },
-  { key: 'anxious', label: 'Anxious', bar: 'bg-amber-500', tip: 'Signs of unease. Reduce noise, offer a safe spot, and watch for repeats.' },
-  { key: 'stressed', label: 'Stressed', bar: 'bg-rose-500', tip: 'Possible stress. If this continues for days, speak to your vet.' },
+  { key: 'happy', label: 'Happy', bar: 'bg-leaf-500', chip: 'bg-leaf-100 text-leaf-600' },
+  { key: 'excited', label: 'Excited', bar: 'bg-brand-500', chip: 'bg-brand-100 text-brand-700' },
+  { key: 'playful', label: 'Playful', bar: 'bg-violet-500', chip: 'bg-violet-100 text-violet-700' },
+  { key: 'relaxed', label: 'Relaxed', bar: 'bg-sky-500', chip: 'bg-sky-100 text-sky-700' },
+  { key: 'scared', label: 'Scared', bar: 'bg-amber-500', chip: 'bg-amber-100 text-amber-700' },
+  { key: 'stressed', label: 'Stressed', bar: 'bg-rose-500', chip: 'bg-rose-100 text-rose-700' },
 ] as const

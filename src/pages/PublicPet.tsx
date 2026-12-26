@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Droplet, MapPin, MessageCircle, PawPrint, Phone, Stethoscope } from 'lucide-react'
 import { loadPublicPet } from '../lib/publicPets'
+import { errorText } from '../lib/api'
 import type { PublicPet as Pet } from '../types'
 
 export default function PublicPet({ id }: { id: string }) {
   const [pet, setPet] = useState<Pet | null | undefined>(undefined)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    loadPublicPet(id).then(setPet).catch(() => setPet(null))
+    let active = true
+    setPet(undefined)
+    setError('')
+    loadPublicPet(id)
+      .then((p) => { if (active) setPet(p) })
+      .catch((e) => { if (active) { setError(errorText(e)); setPet(null) } })
+    return () => { active = false }
   }, [id])
 
   if (pet === undefined) return <p className="p-10 text-center text-ink-500">Loading...</p>
-  if (pet === null) return <p className="p-10 text-center text-ink-500">Pet not found</p>
+  if (pet === null) return <p className="mx-auto max-w-md p-10 text-center text-ink-500" role="alert">{error || 'Pet not found'}</p>
 
   const digits = pet.ownerPhone.replace(/\D/g, '')
   const wa = digits.length === 10 ? `91${digits}` : digits

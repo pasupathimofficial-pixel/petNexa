@@ -21,7 +21,7 @@ export default function EmergencyQR({ onNavigate }: { onNavigate: (r: Route) => 
     <div className="container-x py-10">
       <PageHeader icon={QrCode} title="Emergency collar QR" subtitle="Anyone who scans this tag opens your pet's page online and sees how to reach you. Update the details anytime and the same QR shows the latest." />
       {!pet ? (
-        <EmptyState icon={PawPrint} title="Add a pet first" text="The tag is made for each pet. Add your first pet from your profile." action={<button className="btn-primary" onClick={() => onNavigate('profile')}>Go to profile</button>} />
+        <EmptyState icon={PawPrint} title="Add a pet first" text="The tag is made for each pet. Add your first pet from the Add Pet tab." action={<button className="btn-primary" onClick={() => onNavigate('addpet')}>Add a pet</button>} />
       ) : (
         <>
           <PetPicker pets={pets} value={pet.id} onChange={setPetId} />

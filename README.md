@@ -1,44 +1,142 @@
 # Petnexa
 
 Pet vaccination tracker with a vaccine calendar, emergency collar QR (dynamic link), pet store, AI emotion analyzer and community.
-React + TypeScript + Vite + Tailwind on the front, Node + Express + MongoDB Atlas on the back.
+
+- **Frontend:** React + TypeScript + Vite + Tailwind
+- **Database, Auth & Records:** [MongoDB Atlas](https://www.mongodb.com/atlas) through the Node API in `server/` (Mongoose + JWT)
+- **Node API:** Express service that owns all database access, login/signup, and the server-only Google Gemini keys (AI features)
 
 ## Run on your computer
 
-1. **MongoDB**: in MongoDB Atlas create a free cluster, a database user (username + password) and allow your IP under Network Access.
-2. **Fill `server/.env`** (3 lines): `MONGO_USERNAME`, `MONGO_PASSWORD`, `MONGO_HOST` (for example `cluster0.ab1cd.mongodb.net`).
-3. Install and start the API:
-   ```
-   cd server
-   npm install
-   npm start
-   ```
-   You should see `MongoDB connected` and `Petnexa API running on http://localhost:4000`.
-4. In a second terminal, start the website from the project root:
-   ```
-   npm install
-   npm run dev
-   ```
+### 1. MongoDB Atlas
+
+1. Create a free cluster at [mongodb.com/atlas](https://www.mongodb.com/atlas).
+2. Under **Database Access**, create a database user (username + password).
+3. Under **Network Access**, add your current IP address (or `0.0.0.0/0` while testing).
+4. Copy the cluster host from **Connect → Drivers**, for example `cluster0.ab1cd.mongodb.net` (without `mongodb+srv://`).
+
+### 2. Fill `server/.env`
+
+Copy `server/.env.example` to `server/.env` (never commit it). The database and AI settings are:
+
+| Variable | Used by |
+| --- | --- |
+| `MONGO_USERNAME` | Atlas database username |
+| `MONGO_PASSWORD` | Atlas database password (URL-encoded automatically) |
+| `MONGO_HOST` | Atlas cluster host, for example `cluster0.ab1cd.mongodb.net` |
+| `MONGO_URI` | Optional full connection string that replaces the three values above |
+| `JWT_SECRET` | Optional signing secret for login tokens; if empty, one is derived from the DB password |
+| `GEMINI_API_KEY_ANALYZER` | Pet video emotion analysis |
+| `GEMINI_API_KEY_CHAT` | PetNexa-only help chat |
+| `GEMINI_VIDEO_MODEL`, `GEMINI_CHAT_MODEL` | Optional model overrides (default `gemini-3.5-flash-lite`) |
+| `FRONTEND_ORIGIN` | Optional comma-separated allowed site origins |
+| `EMAIL_USER` | Gmail address used to send email via `smtp.gmail.com:465` |
+| `EMAIL_PASS` | Google App Password for `EMAIL_USER` (not the normal account password) |
+| `PORT` | API port (default `4000`) |
+
+Test Gmail SMTP from the server folder with `npm run test:email` (sends a test message to `p99705270@gmail.com`).
+
+### 3. Install and start
+
+Terminal 1 — Node API:
+
+```
+cd server
+npm install
+npm start
+```
+
+You should see `MongoDB connected` and `Petnexa API running on http://localhost:4000`. The starter community posts and litter alerts are inserted on the first run only.
+
+Terminal 2 — website, from the project root:
+
+```
+npm install
+npm run dev
+```
+
+The root `.env.development` points local development at `http://localhost:4000/api`. The root `.env` holds the production API URL used by `npm run build` (`VITE_API_URL`). Never put secrets in root env files: Vite exposes them to the browser.
+
+## Testing mode
+
+The login page has an **Enter testing mode** button. It logs in without entering any information and opens a demo account with sample pet data, starter community posts and litter alerts. While testing mode is active, every change made on the inside pages (profile, pets, vaccines, emergency tag, posts, likes, comments, alerts and saved reminders) is stored in this browser's `localStorage` under `petnexa:testing-data`, so it survives reloads and never reaches MongoDB. Normal accounts continue to save everything on the server.
+
+Logging out leaves the local testing data in place so you can re-enter it later. Deleting the account from Profile → Security clears that local testing data. AI video analysis and the help chat need a real account because they call the server with a JWT.
 
 ## What is saved in MongoDB
-users, pets (with emergency tag details and the QR id), vaccines, community posts (likes + comments) and newborn litter alerts.
-The cart still lives in the browser.
+
+| Collection | Contents |
+| --- | --- |
+| `users` | Name, email, phone, city, avatar, saved litter-alert reminders, bcrypt password hash |
+| `pets` | Owner, pet details, emergency tag info, lost flag, random `publicId` for the QR link |
+| `vaccines` | Vaccine name, due date, given date, linked to a pet |
+| `posts` | Community posts, tag, likes (`likedBy`), embedded comments |
+| `alerts` | Newborn litter announcements |
+
+The shopping cart still lives only in the browser.
+
+## API overview
+
+- `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`
+- `POST /api/auth/forgot-password`, `POST /api/auth/verify-otp`, `POST /api/auth/reset-password` (Gmail OTP reset with 10-minute expiry, rate limits, hashed single-use OTPs and auto-login)
+- `PATCH /api/auth/profile`, `POST /api/auth/change-password`, `DELETE /api/auth/account`
+
+New accounts receive a "Welcome to PetNexa!" email after signup; a failed email never blocks the Add Pet page. Password changes and resets rotate the user's token version so old login tokens are rejected.
+- `GET/POST /api/pets`, `PATCH/DELETE /api/pets/:id`
+- `GET/POST /api/vaccines`, `PATCH/DELETE /api/vaccines/:id`
+- `GET/POST /api/posts`, `POST /api/posts/:id/like`, `POST /api/posts/:id/comments`
+- `GET/POST /api/alerts`
+- `GET /api/public/pet/:publicId` (no login; safe fields only)
+- `GET /api/health`
+- `POST /api/ai/analyze-video`, `POST /api/ai/chat` (login required)
+
+Logins return a 30-day JWT which the browser keeps in `localStorage` under `petnexa:token` and sends as `Authorization: Bearer <token>`. Account deletion removes the user's pets, vaccines and user record.
 
 ## Collar QR
-The QR holds a link like `https://your-site/PetNexa/#/pet/a1b2c3d4e5f6`. The link never changes. Anyone who scans it sees the latest
-details saved from the Emergency QR page, without logging in. Generate the QR from the deployed site, not from localhost.
+
+The QR holds a link like `https://your-site/petNexa/#/pet/a1b2c3d4e5f6`. The link never changes. Anyone who scans it sees the latest details saved from the Emergency QR page, without logging in. Generate the QR from the deployed site, not from localhost.
+
+## AI features (Google Gemini)
+
+Two separate Google AI Studio keys power two separate features. Both are read **only on the Node server** and are never sent to the browser.
+
+- **AI Analyzer** (`/analyzer`): upload an MP4, MOV or WebM pet video (up to 25 MB, ideally 10 to 30 seconds with one pet in frame), optionally add a question or instruction about the clip, and press Analyze video. The result is written in a fun, witty, social-media-friendly tone while staying accurate about visible behaviour; replies match the input language (English, Tamil script, or Tanglish; empty prompts default to English) and answer the prompt directly. The page shows whether a pet was detected, the most likely mood, a confidence score, the prompt answer, intensity scores for Happy / Excited / Playful / Relaxed / Scared / Stressed with visible evidence, body-language cues, activities, and practical advice. It is an AI estimate, not a veterinary diagnosis.
+- **PetNexa Assistant** (floating paw button, bottom-right on every page after login): opens a text-only chat that answers questions about PetNexa only. It refuses unrelated requests and cannot perform actions in the app; it explains which page or steps the user can take instead.
+
+API endpoints (JWT login required, rate-limited per IP):
+
+- `POST /api/ai/analyze-video` with `multipart/form-data` fields `video` and optional `prompt` (up to 500 characters) → `{ analysis }`. The server uploads the clip to the Gemini Files API, waits for processing, analyzes it, answers the prompt in a matching language (English / Tamil / Tanglish), and deletes the uploaded file afterwards.
+- `POST /api/ai/chat` with `{ "messages": [{ "role": "user" | "assistant", "text": "..." }] }` → `{ "reply": "..." }`.
+
+If a model name changes or is unavailable in your AI Studio project, update `GEMINI_VIDEO_MODEL` / `GEMINI_CHAT_MODEL` in `server/.env` and restart the API.
 
 ## Go live
-- API: deploy the `server/` folder (for example on Render). Set `MONGO_USERNAME`, `MONGO_PASSWORD`, `MONGO_HOST`
-  and, optionally, `FRONTEND_ORIGIN=https://yourname.github.io`. In Atlas > Network Access allow `0.0.0.0/0`.
-- Website: put the API address in `.env.production` (see `.env.example`), run `npm run build`, publish `dist/`.
+
+- **API (Render or similar):** deploy the `server/` folder and set `MONGO_USERNAME`, `MONGO_PASSWORD`, `MONGO_HOST` (or `MONGO_URI`), `GEMINI_API_KEY_ANALYZER`, `GEMINI_API_KEY_CHAT`, `EMAIL_USER`, `EMAIL_PASS`, optional `JWT_SECRET`, and `FRONTEND_ORIGIN=https://your-site`. In Atlas → Network Access allow `0.0.0.0/0` so the host can connect.
+- **Website:** set `VITE_API_URL=https://your-api-host/api` in the environment used for `npm run build` (locally this is the root `.env`), run `npm run build`, and publish `dist/` (for example GitHub Pages via the included workflow).
+- **Security:** keep `server/.env`, both Gemini keys and the Gmail App Password private. Secrets shared in chat during setup should be rotated in Google AI Studio, Google Account App Passwords, and MongoDB Atlas before a public launch.
 
 ## Structure
+
 ```
-server/                     Express API: index.js, db.js, models.js, routes/ (auth, pets, vaccines, posts, alerts, public)
+server/
+  index.js                  connects MongoDB, seeds starter data, starts Express
+  app.js                    Express app, routes, CORS, rate limits, error handling
+  db.js                     builds the Atlas connection string and connects Mongoose
+  models.js                 User, Pet, Vaccine, Post, Alert schemas
+  seed.js                   starter posts and alerts for an empty database
+  middleware.js             JWT sign/verify (requireAuth)
+  gemini.js                 Gemini calls, video analysis schema + prompts, chat prompt
+  email.js                  reusable Gmail SMTP sendEmail utility (Nodemailer)
+  scripts/testEmail.js      quick SMTP test script (`npm run test:email`)
+  routes/                   auth, pets, vaccines, posts, alerts, public, ai
+  loadEnv.js                always reads server/.env
 src/
-  lib/api.ts                fetch helper (adds the login token)
+  lib/api.ts                fetch helpers (Bearer token, JSON + multipart) and testing-mode switch
+  lib/testingMode.ts        browser-only testing account + localStorage database adapter
+  lib/publicPets.ts         public QR pet lookup
   context/                  Auth, Pet (pets + vaccines), Cart, Toast
   components/VaccineCalendar.tsx   curved calendar with syringes on upcoming dates
+  components/ChatWidget.tsx        floating PetNexa Assistant chat button and panel
   pages/                    Auth, Home, Vaccination, EmergencyQR, PublicPet, Community, Store, AIAnalyzer, Profile
 ```

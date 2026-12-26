@@ -2,7 +2,7 @@ import { ArrowRight, Baby, Check, ChevronRight, QrCode, ShoppingBag, Sparkles, S
 import CollarTag from '../components/CollarTag'
 import Reveal from '../components/Reveal'
 import { useAuth } from '../context/AuthContext'
-import { usePets } from '../context/PetContext'
+import { usePetsOptional } from '../context/PetContext'
 import type { Route } from '../hooks/useRoute'
 import { daysUntil, vaccineStatus } from '../lib/utils'
 
@@ -25,7 +25,9 @@ const STEPS = [
 
 export default function Home({ onNavigate }: { onNavigate: (r: Route) => void }) {
   const { user } = useAuth()
-  const { pets, vaccines } = usePets()
+  const petCtx = usePetsOptional()
+  const pets = petCtx?.pets ?? []
+  const vaccines = petCtx?.vaccines ?? []
   const due = vaccines.filter((v) => !v.givenDate && daysUntil(v.dueDate) <= 14)
   const overdue = vaccines.filter((v) => vaccineStatus(v) === 'overdue').length
   const first = user?.name.split(' ')[0] ?? ''
@@ -36,7 +38,7 @@ export default function Home({ onNavigate }: { onNavigate: (r: Route) => void })
         <span className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-brand-500/20 blur-3xl" />
         <div className="container-x grid items-center gap-10 py-14 lg:grid-cols-[1.2fr_1fr] lg:py-20">
           <div>
-            <p className="animate-fade-up text-sm font-semibold text-brand-400">Welcome back, {first}</p>
+            <p className="animate-fade-up text-sm font-semibold text-brand-400">{user ? `Welcome back, ${first}` : 'Welcome to Petnexa'}</p>
             <h1 className="mt-3 animate-fade-up text-4xl font-extrabold leading-[1.05] sm:text-5xl lg:text-6xl" style={{ animationDelay: '100ms' }}>
               Your pet&rsquo;s health and safety, always with you.
             </h1>
@@ -46,6 +48,10 @@ export default function Home({ onNavigate }: { onNavigate: (r: Route) => void })
             <div className="mt-8 flex animate-fade-up flex-wrap gap-3" style={{ animationDelay: '300ms' }}>
               <button onClick={() => onNavigate('vaccination')} className="btn-primary px-6 py-3">Open vaccine tracker <ArrowRight className="h-4 w-4" /></button>
               <button onClick={() => onNavigate('emergency')} className="btn border border-white/20 px-6 py-3 text-white hover:bg-white/10">Create collar QR</button>
+            </div>
+            <div className="mt-4 flex animate-fade-up flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold" style={{ animationDelay: '350ms' }}>
+              <button onClick={() => onNavigate('features')} className="inline-flex items-center gap-1.5 text-brand-400 hover:underline">Explore features <ArrowRight className="h-4 w-4" /></button>
+              <button onClick={() => onNavigate('about')} className="inline-flex items-center gap-1.5 text-ink-300 hover:text-white hover:underline">About Petnexa</button>
             </div>
             <div className="mt-8 flex animate-fade-up flex-wrap gap-x-6 gap-y-2 text-sm text-ink-300" style={{ animationDelay: '400ms' }}>
               {['Vaccine calendar', 'Free QR tag', 'Synced across devices'].map((t) => (
@@ -72,7 +78,7 @@ export default function Home({ onNavigate }: { onNavigate: (r: Route) => void })
       <div className="container-x -mt-6 relative z-10">
         <div className="card grid animate-fade-up gap-4 p-5 sm:grid-cols-3" style={{ animationDelay: '500ms' }}>
           {[
-            ['Pets', String(pets.length), 'Add more in your profile', 'profile' as Route],
+            ['Pets', String(pets.length), 'Add more in Add Pet', 'addpet' as Route],
             ['Vaccines due soon', String(due.length - overdue), 'Within the next 14 days', 'vaccination' as Route],
             ['Overdue', String(overdue), overdue ? 'Please book a visit' : 'You are all caught up', 'vaccination' as Route],
           ].map(([label, value, note, route]) => (

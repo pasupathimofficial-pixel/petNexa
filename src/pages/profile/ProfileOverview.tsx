@@ -1,12 +1,11 @@
 import { CalendarClock, Syringe, PawPrint, ShoppingCart } from 'lucide-react'
-import PetAvatar from '../../components/PetAvatar'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { usePets } from '../../context/PetContext'
 import type { Route } from '../../hooks/useRoute'
-import { daysUntil, formatDate, petAge, vaccineStatus } from '../../lib/utils'
+import { daysUntil, formatDate, vaccineStatus } from '../../lib/utils'
 
-export default function ProfileOverview({ onNavigate, onManagePets }: { onNavigate: (r: Route) => void; onManagePets: () => void }) {
+export default function ProfileOverview({ onNavigate }: { onNavigate: (r: Route) => void }) {
   const { user } = useAuth()
   const { pets, vaccines } = usePets()
   const { count } = useCart()
@@ -37,21 +36,7 @@ export default function ProfileOverview({ onNavigate, onManagePets }: { onNaviga
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section className="card p-5">
-          <div className="mb-4 flex items-center justify-between"><h3 className="font-bold">Your pets</h3><button className="text-sm font-semibold text-brand-600 hover:underline" onClick={onManagePets}>Manage</button></div>
-          {pets.length === 0 ? <p className="text-sm text-ink-500">No pets yet. Add one from the My pets tab.</p> : (
-            <ul className="grid gap-3">
-              {pets.map((p) => (
-                <li key={p.id} className="flex items-center gap-3">
-                  <PetAvatar type={p.type} />
-                  <div><p className="font-semibold">{p.name}</p><p className="text-xs text-ink-500">{[p.breed || p.type, petAge(p.birthDate)].join(' · ')}</p></div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
+      <div className="grid gap-6">
         <section className="card p-5">
           <div className="mb-4 flex items-center justify-between"><h3 className="font-bold">Next vaccinations</h3><button className="text-sm font-semibold text-brand-600 hover:underline" onClick={() => onNavigate('vaccination')}>Open tracker</button></div>
           {upcoming.length === 0 ? <p className="text-sm text-ink-500">Nothing pending right now.</p> : (
