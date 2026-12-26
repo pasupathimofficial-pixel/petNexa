@@ -1,27 +1,87 @@
-name: Deploy
+name: CI Build and Deploy
+
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+
 permissions:
   contents: read
-  pages: write 
+  pages: write
   id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
-  build:
+  build-and-check:
     runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm ci
-      - run: npm run build
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend (TypeScript + Vite)
+        run: npm run build
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
+
+      - name: Verify versioned build output
+        run: |
+          test -f dist/version.json
+          cat dist/version.json
+          grep -Eq 'assets/index-[A-Za-z0-9_-]+\.(js|css)' dist/index.html
+
+      - name: Install server dependencies
+        run: npm --prefix server ci
+
+      - name: Check server entry syntax
+        run: |
+          node --check server/index.js
+          node --check server/app.js
+          node --check server/db.js
+
+      - name: Test MongoDB connection
+        run: node -e "import('./server/db.js').then(m => m.connectDb()).then(() => process.exit(0))"
+        env:
+          MONGO_URI: mongodb://127.0.0.1:27017/petnexa
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
   deploy:
-    needs: build
+    if: github.event_name == 'push'
+    needs: build-and-check
     runs-on: ubuntu-latest
-    environment: { name: github-pages }
+    environment:
+      name: github-pages
     steps:
-      - uses: actions/deploy-pages@v4
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
